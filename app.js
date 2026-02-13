@@ -1,143 +1,168 @@
 const API_KEY = "99af3f08e325a22de1feb4a138ed6b63";
 
 function WeatherApp(apiKey) {
-    this.apiKey = apiKey;
 
-    this.apiUrl = "https://api.openweathermap.org/data/2.5/weather";
-    this.forecastUrl = "https://api.openweathermap.org/data/2.5/forecast";
+this.apiKey = apiKey;
+this.apiUrl = "https://api.openweathermap.org/data/2.5/weather";
+this.forecastUrl = "https://api.openweathermap.org/data/2.5/forecast";
 
-    this.searchBtn = document.getElementById("search-btn");
-    this.cityInput = document.getElementById("city-input");
-    this.weatherDisplay = document.getElementById("weather-display");
+this.searchBtn = document.getElementById("search-btn");
+this.cityInput = document.getElementById("city-input");
+this.weatherDisplay = document.getElementById("weather-display");
 
-    this.init();
+this.recentSection = document.getElementById("recent-searches-section");
+this.recentContainer = document.getElementById("recent-searches-container");
+
+this.recentSearches = [];
+this.maxRecent = 5;
+
+this.init();
 }
 
-/* INIT */
+/* ---------------- INIT ---------------- */
 
 WeatherApp.prototype.init = function () {
-    this.searchBtn.addEventListener("click", this.handleSearch.bind(this));
+this.searchBtn.addEventListener("click", this.handleSearch.bind(this));
 
-    this.cityInput.addEventListener("keypress", (e) => {
-        if (e.key === "Enter") this.handleSearch();
-    });
+this.cityInput.addEventListener("keypress", function (e) {
+if (e.key === "Enter") this.handleSearch();
+}.bind(this));
 
-    this.showWelcome();
+this.loadRecentSearches();
+this.loadLastCity();
 };
 
-/* WELCOME */
-
-WeatherApp.prototype.showWelcome = function () {
-    this.weatherDisplay.innerHTML = `<h2>Enter city name</h2>`;
-};
-
-/* SEARCH */
+/* ---------------- SEARCH ---------------- */
 
 WeatherApp.prototype.handleSearch = function () {
-    const city = this.cityInput.value.trim();
+const city = this.cityInput.value.trim();
+if (!city) return;
 
-    if (!city) return this.showError("Enter city");
-
-    this.getWeather(city);
-    this.cityInput.value = "";
+this.getWeather(city);
+this.cityInput.value = "";
 };
 
-/* WEATHER + FORECAST */
+/* ---------------- WEATHER ---------------- */
 
 WeatherApp.prototype.getWeather = async function (city) {
-    this.showLoading();
-    this.searchBtn.disabled = true;
 
-    const currentUrl = `${this.apiUrl}?q=${city}&appid=${this.apiKey}&units=metric`;
+this.weatherDisplay.innerHTML = "Loading...";
 
-    try {
-        const [current, forecast] = await Promise.all([
-            fetch(currentUrl).then(r => r.json()),
-            this.getForecast(city)
-        ]);
+const currentUrl = `${this.apiUrl}?q=${city}&appid=${this.apiKey}&units=metric`;
 
-        this.displayWeather(current);
-        this.displayForecast(forecast);
+try {
 
-    } catch (err) {
-        this.showError("City not found");
-    } finally {
-        this.searchBtn.disabled = false;
-    }
+const [current, forecast] = await Promise.all([
+axios.get(currentUrl),
+axios.get(`${this.forecastUrl}?q=${city}&appid=${this.apiKey}&units=metric`)
+]);
+
+this.displayWeather(current.data);
+this.displayForecast(forecast.data);
+
+this.saveRecentSearch(city);
+localStorage.setItem("lastCity", city);
+
+} catch {
+this.weatherDisplay.innerHTML = "City not found";
+}
 };
 
-WeatherApp.prototype.getForecast = async function (city) {
-    const url = `${this.forecastUrl}?q=${city}&appid=${this.apiKey}&units=metric`;
-    const res = await fetch(url);
-    return res.json();
-};
-
-/* DISPLAY CURRENT */
+/* ---------------- CURRENT WEATHER ---------------- */
 
 WeatherApp.prototype.displayWeather = function (data) {
-    this.weatherDisplay.innerHTML = `
-        <h2>${data.name}</h2>
-        <h1>${Math.round(data.main.temp)}°C</h1>
-        <p>${data.weather[0].description}</p>
-    `;
+
+this.weatherDisplay.innerHTML = `
+<h2>${data.name}</h2>
+<h1>${Math.round(data.main.temp)}°C</h1>
+<p>${data.weather[0].description}</p>
+<hr>
+`;
 };
 
-/* PROCESS FORECAST */
-
-WeatherApp.prototype.processForecastData = function (data) {
-    const daily = data.list.filter(item =>
-        item.dt_txt.includes("12:00:00")
-    );
-    return daily.slice(0, 5);
-};
-
-/* DISPLAY FORECAST */
+/* ---------------- FORECAST ---------------- */
 
 WeatherApp.prototype.displayForecast = function (data) {
 
-    const days = this.processForecastData(data);
+const days = data.list.filter(d => d.dt_txt.includes("12:00:00")).slice(0,5);
 
-    let html = `
-        <div class="forecast-section">
-        <h3>5 Day Forecast</h3>
-        <div class="forecast-container">
-    `;
+let html = `<h3>5 Day Forecast</h3><div class="forecast-container">`;
 
-    days.forEach(day => {
+days.forEach(day => {
 
-        const date = new Date(day.dt * 1000);
-        const name = date.toLocaleDateString("en-US",{weekday:"short"});
-        const temp = Math.round(day.main.temp);
-        const desc = day.weather[0].description;
-        const icon = day.weather[0].icon;
+const name = new Date(day.dt * 1000).toLocaleDateString("en",{weekday:"short"});
 
-        html += `
-            <div class="forecast-card">
-                <h4>${name}</h4>
-                <img src="https://openweathermap.org/img/wn/${icon}@2x.png">
-                <p>${temp}°C</p>
-                <small>${desc}</small>
-            </div>
-        `;
-    });
+html += `
+<div class="forecast-card">
+<b>${name}</b><br>
+${Math.round(day.main.temp)}°C<br>
+${day.weather[0].description}
+</div>
+`;
 
-    html += "</div></div>";
+});
 
-    this.weatherDisplay.innerHTML += html;
+html += "</div>";
+
+this.weatherDisplay.innerHTML += html;
 };
 
-/* LOADING */
+/* ---------------- RECENT SEARCHES ---------------- */
 
-WeatherApp.prototype.showLoading = function () {
-    this.weatherDisplay.innerHTML = `<p>Loading...</p>`;
+WeatherApp.prototype.saveRecentSearch = function (city) {
+
+city = city.charAt(0).toUpperCase() + city.slice(1).toLowerCase();
+
+const index = this.recentSearches.indexOf(city);
+if (index > -1) this.recentSearches.splice(index,1);
+
+this.recentSearches.unshift(city);
+
+if (this.recentSearches.length > this.maxRecent) this.recentSearches.pop();
+
+localStorage.setItem("recentSearches", JSON.stringify(this.recentSearches));
+
+this.displayRecentSearches();
 };
 
-/* ERROR */
-
-WeatherApp.prototype.showError = function (msg) {
-    this.weatherDisplay.innerHTML = `<p>${msg}</p>`;
+WeatherApp.prototype.loadRecentSearches = function () {
+const saved = localStorage.getItem("recentSearches");
+if (saved) this.recentSearches = JSON.parse(saved);
+this.displayRecentSearches();
 };
 
-/* CREATE APP */
+WeatherApp.prototype.displayRecentSearches = function () {
+
+this.recentContainer.innerHTML = "";
+
+if (this.recentSearches.length === 0) {
+this.recentSection.style.display = "none";
+return;
+}
+
+this.recentSection.style.display = "block";
+
+this.recentSearches.forEach(function(city){
+
+const btn = document.createElement("button");
+btn.textContent = city;
+
+btn.addEventListener("click", function(){
+this.getWeather(city);
+}.bind(this));
+
+this.recentContainer.appendChild(btn);
+
+}.bind(this));
+};
+
+/* ---------------- AUTO LOAD ---------------- */
+
+WeatherApp.prototype.loadLastCity = function () {
+const last = localStorage.getItem("lastCity");
+if (last) this.getWeather(last);
+};
+
+/* ---------------- START APP ---------------- */
 
 const app = new WeatherApp(API_KEY);

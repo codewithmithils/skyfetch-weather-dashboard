@@ -1,25 +1,30 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-    <title>SkyFetch</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<title>SkyFetch Weather</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 </head>
 
 <body>
 
-    <div class="container">
+<div class="app">
 
-        <input id="city-input" placeholder="Enter city name">
-        <button id="search-btn">Search</button>
+  <div class="search-box">
+    <input id="city-input" placeholder="Enter city name">
+    <button id="search-btn">Search</button>
+  </div>
 
-        <div id="weather-display"></div>
+  <div id="recent-searches-section" style="display:none">
+    <h4>Recent Searches</h4>
+    <div id="recent-searches-container"></div>
+  </div>
 
-    </div>
+  <div id="weather-display"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
-    <script src="app.js"></script>
+</div>
 
+<script src="app.js"></script>
 </body>
-
 </html>
